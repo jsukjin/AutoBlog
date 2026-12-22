@@ -4,13 +4,13 @@ import {
   GetPostsResult,
   GetPostResult,
 } from "@wisp-cms/client";
-import { testPosts } from "@/data/testPosts";
+import { localPosts } from "@/data/localPosts";
 
 const remoteWisp = buildWispClient({
   blogId: config.blogId,
 });
 
-const localTags = testPosts.flatMap((post) => post.tags);
+const localTags = localPosts.flatMap((post) => post.tags);
 
 // Keep the Wisp CMS connection while providing local test posts until a Wisp blog ID is configured.
 export const wisp = {
@@ -22,7 +22,7 @@ export const wisp = {
       // The local test posts keep the site usable before Wisp credentials are configured.
     }
     const query = options.query?.toLowerCase();
-    const local = testPosts.filter((post) =>
+    const local = localPosts.filter((post) =>
       (!options.tags || options.tags.some((tag) => post.tags.some((item) => item.name === tag))) &&
       (!query || `${post.title} ${post.description} ${post.tags.map((tag) => tag.name).join(" ")}`.toLowerCase().includes(query))
     );
@@ -43,12 +43,12 @@ export const wisp = {
     };
   },
   async getPost(slug: string) {
-    const local = testPosts.find((post) => post.slug === slug);
+    const local = localPosts.find((post) => post.slug === slug);
     if (local) return { post: local };
     return remoteWisp.getPost(slug);
   },
   async getRelatedPosts({ slug, limit = 4 }: { slug: string; limit?: number }) {
-    const local = testPosts.filter((post) => post.slug !== slug).slice(0, limit);
+    const local = localPosts.filter((post) => post.slug !== slug).slice(0, limit);
     try {
       const remote = await remoteWisp.getRelatedPosts({ slug, limit });
       return { posts: [...local, ...(remote.posts || [])].slice(0, limit) };

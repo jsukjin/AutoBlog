@@ -154,7 +154,8 @@ AutoBlog/
     app/                 # 페이지와 라우트
     components/          # 화면 컴포넌트
     lib/                 # Wisp, R2, API 클라이언트
-    data/                # 로컬 fallback 또는 seed 데이터
+    content/             # 글별 카테고리/폴더/본문/이미지 메모
+    data/                # 로컬 fallback 목록
     config.ts            # 사이트 기본 설정
   public/                # 정적 이미지와 아이콘
   docs/                  # 상세 설계 문서
@@ -168,6 +169,19 @@ AutoBlog/
 - 이미지 URL은 하드코딩하지 않고 CMS/R2 데이터에서 받기
 - 새 기능마다 로컬 build와 Vercel Preview를 확인
 - `main`에는 검증된 변경만 병합
+
+### 글별 로컬 콘텐츠 구조
+
+테스트 글과 CMS 연결 전의 로컬 콘텐츠는 글마다 독립 폴더로 관리합니다.
+
+```text
+src/content/[category]/[order]-[slug]/
+├─ post.ts         # 제목, 설명, 태그, 대표 이미지 URL, 발행일
+├─ content.ts      # HTML 본문
+└─ pic/            # 글 전용 로컬 이미지 또는 이미지 메모
+```
+
+운영 이미지는 Cloudflare R2에 올리고 `post.ts` 또는 `content.ts`에 R2 URL을 기록합니다. 저장소의 `pic/`은 임시 첨부나 원본 관리가 필요할 때만 사용합니다. 모든 글은 Next.js의 공통 `/post/[slug]` 페이지가 렌더링하므로 글마다 페이지 코드를 복제하지 않습니다.
 
 ## 5. 환경 변수 계획
 
