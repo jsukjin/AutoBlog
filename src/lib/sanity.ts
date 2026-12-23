@@ -17,7 +17,9 @@ export type SanityPost = {
   _updatedAt?: string;
 };
 
-const projectId = process.env.SANITY_PROJECT_ID;
+// Project ID and dataset are public Sanity identifiers. Keeping safe defaults
+// lets the Vercel deployment read published posts even before env vars are set.
+const projectId = process.env.SANITY_PROJECT_ID || "6q43sdo9";
 const dataset = process.env.SANITY_DATASET || "production";
 const apiVersion = (process.env.SANITY_API_VERSION || "2025-02-19").replace(/^v/, "");
 
