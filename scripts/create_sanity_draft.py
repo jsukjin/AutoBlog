@@ -52,7 +52,7 @@ def slugify(value: str) -> str:
     return value.strip("-") or "autoblog-draft"
 
 
-def create_draft(title: str, image_url: str, category_slug: str = "engineering") -> dict:
+def create_draft(title: str, image_url: str, category_slug: str | None = None) -> dict:
     config = load_local_config()
     project_id = required("SANITY_PROJECT_ID", config, "projectId")
     dataset = setting("SANITY_DATASET", config, "dataset", "production")
@@ -60,9 +60,15 @@ def create_draft(title: str, image_url: str, category_slug: str = "engineering")
     token = required("SANITY_API_TOKEN", config, "token")
 
     query_endpoint = f"https://{project_id}.api.sanity.io/v{api_version}/data/query/{dataset}"
+    if category_slug:
+        category_query = '*[_type == "category" && slug.current == $slug && isActive != false][0]._id'
+        category_params = {"query": category_query, "$slug": json.dumps(category_slug)}
+    else:
+        category_query = '*[_type == "category" && isActive != false] | order(order asc, title asc)[0]._id'
+        category_params = {"query": category_query}
     category_response = requests.get(
         query_endpoint,
-        params={"query": '*[_type == "category" && slug.current == $slug][0]._id', "$slug": json.dumps(category_slug)},
+        params=category_params,
         headers={"Authorization": f"Bearer {token}"},
         timeout=30,
     )
@@ -83,7 +89,13 @@ def create_draft(title: str, image_url: str, category_slug: str = "engineering")
         "excerpt": "Python에서 생성한 아주 간단한 테스트 글입니다.",
         "category": {"_type": "reference", "_ref": category_id},
         "coverImageUrl": image_url,
-        "bodyMarkdown": "# 테스트 글\n\nPython이 만든 첫 번째 초안입니다.\n\n이미지는 Cloudflare R2 URL을 사용합니다.",
+        "bodyMarkdown": (
+            "# 테스트 글\n\n"
+            "Python이 만든 첫 번째 초안입니다.\n\n"
+            "아래 이미지는 본문에 삽입된 Cloudflare R2 이미지입니다.\n\n"
+            f"![R2 테스트 이미지]({image_url})\n\n"
+            "썸네일과 본문 이미지가 같은 R2 URL을 사용하도록 만든 테스트입니다."
+        ),
         "reviewStatus": "needs_review",
         "generatedBy": "python-test",
         "generationId": document_id,
@@ -110,7 +122,7 @@ if __name__ == "__main__":
     if not title:
         title = "Python R2 이미지 Draft 테스트"
     image_url = sys.argv[2] if len(sys.argv) > 2 else setting("R2_TEST_IMAGE_URL", config, "r2TestImageUrl")
-    category = sys.argv[3].strip() if len(sys.argv) > 3 else setting("SANITY_CATEGORY", config, "category", "engineering")
+    category = sys.argv[3].strip() if len(sys.argv) > 3 else setting("SANITY_CATEGORY", config, "category", "")
     if not image_url:
         raise SystemExit("Pass an R2 image URL as the second argument or set R2_TEST_IMAGE_URL.")
     print(create_draft(title, image_url, category))
