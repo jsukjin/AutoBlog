@@ -76,11 +76,13 @@ def create_draft(title: str, image_url: str, category_slug: str | None = None) -
         raise SystemExit(f"Sanity category not found: {category_slug}. Create it in Studio first.")
     category_id = category_response.json()["result"]
 
-    slug = slugify(title)
     # Sanity document IDs must use ASCII-safe path elements. Keep the Korean
     # title/slug in the document fields, but use a stable ASCII ID for the draft.
     document_id = f"python-draft-{int(datetime.now(timezone.utc).timestamp())}"
     draft_id = f"drafts.{document_id}"
+    # Use an ASCII slug so links remain reliable across browsers and URL
+    # normalization. The Korean title remains the visible document title.
+    slug = document_id
     document = {
         "_id": draft_id,
         "_type": "post",

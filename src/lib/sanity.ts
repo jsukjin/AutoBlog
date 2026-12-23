@@ -68,9 +68,10 @@ export function getApprovedSanityPosts(limit = 20, category?: string) {
 }
 
 export function getApprovedSanityPost(slug: string) {
+  const normalizedSlug = decodeURIComponent(slug);
   return sanityQuery<SanityPost | null>(
     `*[_type == "post" && reviewStatus == "approved" && slug.current == $slug && !(_id in path("drafts.**"))][0]{_id,title,"slug":slug.current,excerpt,"categorySlug":coalesce(category->slug.current, category),"categoryTitle":coalesce(category->title, category),coverImageUrl,bodyMarkdown,reviewStatus,generatedBy,generationId,sourceUrls,_createdAt,_updatedAt}`,
-    { slug },
+    { slug: normalizedSlug },
   );
 }
 
