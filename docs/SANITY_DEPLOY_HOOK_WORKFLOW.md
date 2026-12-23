@@ -26,10 +26,12 @@ Sanity Manage → Project → API → Webhooks → Add webhook에서 등록한�
 - URL: Vercel Deploy Hook URL
 - Dataset: `production`
 - Trigger on: Create and Update
-- Filter: `_type == "post" && reviewStatus == "approved"`
+- Filter: `_type == "post"`
 - Drafts: 비활성화
 
-Sanity에서 Publish할 때만 Vercel 빌드가 시작되도록 하는 설정이다.
+Sanity에서 Publish할 때만 Vercel 빌드가 시작되고, 사이트에는 빌드 시점에
+`reviewStatus == "approved"`인 글만 포함된다. 따라서 승인 글을 rejected로
+바꾸고 Publish해도 다음 빌드에서 사이트에서 제거된다.
 
 ## 주의
 
