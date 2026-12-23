@@ -27,14 +27,15 @@ function toPost(post: SanityPost): GetPostsResult["posts"][number] {
     authorId: "sanity-author",
     updatedAt,
     publishedAt: createdAt,
-    tags: [],
+    tags: post.category ? [{ id: post.category, name: post.category }] : [],
     author: { id: "sanity-author", name: "Kurt", image: "/logo.png" },
   } as GetPostsResult["posts"][number];
 }
 
 export const wisp = {
   async getPosts(options: { limit?: number | "all"; page?: number; query?: string; tags?: string[] } = {}) {
-    const all = await getApprovedSanityPosts(100);
+    const category = options.tags?.[0];
+    const all = await getApprovedSanityPosts(100, category);
     const filtered = options.query
       ? all.filter((post) => `${post.title} ${post.excerpt || ""}`.toLowerCase().includes(options.query!.toLowerCase()))
       : all;

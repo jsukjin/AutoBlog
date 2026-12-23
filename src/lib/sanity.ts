@@ -7,6 +7,7 @@ export type SanityPost = {
   title: string;
   slug: string;
   excerpt?: string;
+  category?: string;
   coverImageUrl?: string;
   bodyMarkdown?: string;
   reviewStatus?: "needs_review" | "approved" | "rejected";
@@ -49,16 +50,16 @@ export async function sanityQuery<T>(query: string, params: Record<string, unkno
 }
 
 // Only approved documents are returned to the public site. Drafts stay in Studio.
-export function getApprovedSanityPosts(limit = 20) {
+export function getApprovedSanityPosts(limit = 20, category?: string) {
   return sanityQuery<SanityPost[]>(
-    `*[_type == "post" && reviewStatus == "approved" && !(_id in path("drafts.**"))] | order(_createdAt desc)[0...$limit]{_id,title,"slug":slug.current,excerpt,coverImageUrl,bodyMarkdown,reviewStatus,generatedBy,generationId,sourceUrls,_createdAt,_updatedAt}`,
-    { limit },
+    `*[_type == "post" && reviewStatus == "approved" && !(_id in path("drafts.**")) && (!defined($category) || category == $category)] | order(_createdAt desc)[0...$limit]{_id,title,"slug":slug.current,excerpt,category,coverImageUrl,bodyMarkdown,reviewStatus,generatedBy,generationId,sourceUrls,_createdAt,_updatedAt}`,
+    { limit, category: category || null },
   );
 }
 
 export function getApprovedSanityPost(slug: string) {
   return sanityQuery<SanityPost | null>(
-    `*[_type == "post" && reviewStatus == "approved" && slug.current == $slug && !(_id in path("drafts.**"))][0]{_id,title,"slug":slug.current,excerpt,coverImageUrl,bodyMarkdown,reviewStatus,generatedBy,generationId,sourceUrls,_createdAt,_updatedAt}`,
+    `*[_type == "post" && reviewStatus == "approved" && slug.current == $slug && !(_id in path("drafts.**"))][0]{_id,title,"slug":slug.current,excerpt,category,coverImageUrl,bodyMarkdown,reviewStatus,generatedBy,generationId,sourceUrls,_createdAt,_updatedAt}`,
     { slug },
   );
 }

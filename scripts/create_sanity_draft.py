@@ -52,7 +52,7 @@ def slugify(value: str) -> str:
     return value.strip("-") or "autoblog-draft"
 
 
-def create_draft(title: str, image_url: str) -> dict:
+def create_draft(title: str, image_url: str, category: str = "engineering") -> dict:
     config = load_local_config()
     project_id = required("SANITY_PROJECT_ID", config, "projectId")
     dataset = setting("SANITY_DATASET", config, "dataset", "production")
@@ -60,7 +60,9 @@ def create_draft(title: str, image_url: str) -> dict:
     token = required("SANITY_API_TOKEN", config, "token")
 
     slug = slugify(title)
-    document_id = f"python-{slug}-{int(datetime.now(timezone.utc).timestamp())}"
+    # Sanity document IDs must use ASCII-safe path elements. Keep the Korean
+    # title/slug in the document fields, but use a stable ASCII ID for the draft.
+    document_id = f"python-draft-{int(datetime.now(timezone.utc).timestamp())}"
     draft_id = f"drafts.{document_id}"
     document = {
         "_id": draft_id,
@@ -68,6 +70,7 @@ def create_draft(title: str, image_url: str) -> dict:
         "title": title,
         "slug": {"_type": "slug", "current": slug},
         "excerpt": "Python에서 생성한 아주 간단한 테스트 글입니다.",
+        "category": category,
         "coverImageUrl": image_url,
         "bodyMarkdown": "# 테스트 글\n\nPython이 만든 첫 번째 초안입니다.\n\n이미지는 Cloudflare R2 URL을 사용합니다.",
         "reviewStatus": "needs_review",
@@ -85,14 +88,18 @@ def create_draft(title: str, image_url: str) -> dict:
         json={"mutations": [{"createIfNotExists": document}]},
         timeout=30,
     )
-    response.raise_for_status()
+    if not response.ok:
+        raise SystemExit(f"Sanity mutation failed ({response.status_code}): {response.text}")
     return {"documentId": document_id, "draftId": draft_id, "response": response.json()}
 
 
 if __name__ == "__main__":
     config = load_local_config()
-    title = sys.argv[1] if len(sys.argv) > 1 else "Python R2 이미지 Draft 테스트"
+    title = sys.argv[1].strip() if len(sys.argv) > 1 else ""
+    if not title:
+        title = "Python R2 이미지 Draft 테스트"
     image_url = sys.argv[2] if len(sys.argv) > 2 else setting("R2_TEST_IMAGE_URL", config, "r2TestImageUrl")
+    category = sys.argv[3].strip() if len(sys.argv) > 3 else setting("SANITY_CATEGORY", config, "category", "engineering")
     if not image_url:
         raise SystemExit("Pass an R2 image URL as the second argument or set R2_TEST_IMAGE_URL.")
-    print(create_draft(title, image_url))
+    print(create_draft(title, image_url, category))

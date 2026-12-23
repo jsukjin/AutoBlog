@@ -15,6 +15,22 @@ export const post = defineType({
     }),
     defineField({name: 'excerpt', title: 'Excerpt', type: 'text', rows: 3}),
     defineField({
+      name: 'category',
+      title: 'Category',
+      type: 'string',
+      options: {
+        list: [
+          {title: 'Foundation Model', value: 'foundation-model'},
+          {title: 'Engineering', value: 'engineering'},
+          {title: 'Jobs', value: 'jobs'},
+          {title: 'Startups', value: 'startup'},
+          {title: 'Ethics', value: 'ethics'},
+        ],
+        layout: 'dropdown',
+      },
+      validation: (rule) => rule.required(),
+    }),
+    defineField({
       name: 'coverImageUrl',
       title: 'R2 cover image URL',
       type: 'url',
@@ -51,6 +67,10 @@ export const post = defineType({
     }),
   ],
   preview: {
-    select: {title: 'title', subtitle: 'reviewStatus', media: 'coverImageUrl'},
+    // coverImageUrl is a plain R2 URL, not a Sanity image asset.
+    // Passing it as `media` makes the Structure list crash when a document
+    // contains a URL. Keep the list preview text-only; the URL remains
+    // available in the document form and is used by the blog frontend.
+    select: {title: 'title', subtitle: 'reviewStatus'},
   },
 })
