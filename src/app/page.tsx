@@ -1,11 +1,9 @@
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
 
-import { BlogPostList } from "@/components/BlogPostList";
-import { PostPagination } from "@/components/PostPagination";
+import { StaticPostBrowser } from "@/components/StaticPostBrowser";
 import { getOgImageUrl } from "@/lib/ogImage";
 import { wisp } from "@/lib/wisp";
 import { Metadata } from "next";
-import { FilterBar } from "../components/FilterBar";
 import { FullWidthHeader } from "../components/FullWidthHeader";
 import { config } from "../config";
 
@@ -21,17 +19,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function Page(
-  props: {
-    searchParams?: Promise<{ query: string; page: string }>;
-  }
-) {
-  const searchParams = await props.searchParams;
-  const page = searchParams?.page ? parseInt(searchParams.page) : 1;
+export default async function Page() {
   const result = await wisp.getPosts({
-    limit: 6,
-    query: searchParams?.query,
-    page,
+    limit: 100,
   });
   const categories = (await wisp.getCategories()).map((category) => ({
     label: category.title,
@@ -41,15 +31,7 @@ export default async function Page(
   return (
     <>
       <FullWidthHeader title={title} description={description} />
-      <div className="container mx-auto max-w-6xl">
-        <FilterBar active="latest" categories={categories} className="my-8" />
-        <BlogPostList posts={result.posts} />
-        <PostPagination
-          pagination={result.pagination}
-          className="my-16"
-          query={searchParams?.query}
-        />
-      </div>
+      <StaticPostBrowser posts={result.posts} categories={categories} active="latest" />
     </>
   );
 }

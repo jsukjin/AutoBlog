@@ -1,25 +1,19 @@
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
+export const dynamicParams = false;
 
-import { BlogPostList } from "@/components/BlogPostList";
-import { PostPagination } from "@/components/PostPagination";
-import { wisp } from "@/lib/wisp";
-import { FilterBar } from "../../../components/FilterBar";
-import { FullWidthHeader } from "../../../components/FullWidthHeader";
-import { config } from "../../../config";
-import { Metadata } from "next";
-import { getOgImageUrl } from "@/lib/ogImage";
+import {Metadata} from "next";
+import {getOgImageUrl} from "@/lib/ogImage";
+import {wisp} from "@/lib/wisp";
+import {StaticPostBrowser} from "@/components/StaticPostBrowser";
+import {FullWidthHeader} from "../../../components/FullWidthHeader";
+import {config} from "../../../config";
 
-export async function generateMetadata(
-  props: {
-    params: Promise<{ tag: string }>;
-  }
-): Promise<Metadata> {
-  const params = await props.params;
+export async function generateStaticParams() {
+  return (await wisp.getCategories()).map((category) => ({tag: category.slug}));
+}
 
-  const {
-    tag
-  } = params;
-
+export async function generateMetadata(props: {params: Promise<{tag: string}>}): Promise<Metadata> {
+  const {tag} = await props.params;
   return {
     title: `Blog posts tagged with #${tag}`,
     description: `List of all blog posts on ${config.organization} tagged with #${tag}`,
@@ -31,31 +25,13 @@ export async function generateMetadata(
   };
 }
 
-export default async function Page(
-  props: {
-    searchParams?: Promise<{ query: string; page: string }>;
-    params: Promise<{ tag: string }>;
-  }
-) {
-  const params = await props.params;
-
-  const {
-    tag
-  } = params;
-
-  const searchParams = await props.searchParams;
-  const category = (await wisp.getCategories()).find((item) => item.slug === tag);
-  const { label, description } = category ? { label: category.title, description: category.description || "" } : {
-    label: `#${tag}`,
-    description: `Blog posts tagged with #${tag}`,
-  };
-  const page = searchParams?.page ? parseInt(searchParams.page) : 1;
-  const result = await wisp.getPosts({
-    limit: 6,
-    tags: [tag],
-    query: searchParams?.query,
-    page,
-  });
+export default async function Page(props: {params: Promise<{tag: string}>}) {
+  const {tag} = await props.params;
+  const categories = await wisp.getCategories();
+  const category = categories.find((item) => item.slug === tag);
+  const label = category?.title || `#${tag}`;
+  const description = category?.description || `Blog posts tagged with #${tag}`;
+  const result = await wisp.getPosts({limit: 100, tags: [tag]});
 
   return (
     <>
@@ -63,25 +39,16 @@ export default async function Page(
         title={label}
         description={description}
         breadcrumb={[
-          { label: "Home", href: "/" },
-          { label: "Category", href: `/category/` },
-          { label, href: `/category/${tag}` },
+          {label: "Home", href: "/"},
+          {label: "Category", href: "/category/"},
+          {label, href: `/category/${tag}`},
         ]}
       />
-      <div className="container mx-auto max-w-6xl">
-        <FilterBar
-          active={tag}
-          categories={(await wisp.getCategories()).map((item) => ({ label: item.title, tag: item.slug }))}
-          className="my-8"
-        />
-        <BlogPostList posts={result.posts} />
-        <PostPagination
-          pagination={result.pagination}
-          className="my-16"
-          query={searchParams?.query}
-          basePath={`/category/${tag}`}
-        />
-      </div>
+      <StaticPostBrowser
+        posts={result.posts}
+        categories={categories.map((item) => ({label: item.title, tag: item.slug}))}
+        active={tag}
+      />
     </>
   );
 }

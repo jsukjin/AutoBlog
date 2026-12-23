@@ -1,4 +1,5 @@
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
+export const dynamicParams = false;
 
 import type { Metadata } from "next";
 import { wisp } from "@/lib/wisp";
@@ -9,6 +10,11 @@ import { getOgImageUrl } from "@/lib/ogImage";
 
 interface Params {
   slug: string;
+}
+
+export async function generateStaticParams() {
+  const posts = await wisp.getPosts({limit: 100});
+  return posts.posts.map((post) => ({slug: post.slug}));
 }
 export async function generateMetadata(
   props: {

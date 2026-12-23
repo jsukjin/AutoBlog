@@ -48,7 +48,7 @@ function queryUrl(query: string, params: Record<string, unknown>) {
 
 export async function sanityQuery<T>(query: string, params: Record<string, unknown> = {}) {
   const response = await fetch(queryUrl(query, params), {
-    cache: "no-store",
+    cache: "force-cache",
     headers: process.env.SANITY_API_TOKEN
       ? { Authorization: `Bearer ${process.env.SANITY_API_TOKEN}` }
       : undefined,
