@@ -1,60 +1,83 @@
-import { config } from "@/config";
 import {
-  buildWispClient,
   GetPostsResult,
   GetPostResult,
   GetRelatedPostsResult,
   GetTagsResult,
 } from "@wisp-cms/client";
+import {
+  getApprovedSanityPost,
+  getApprovedSanityPosts,
+  type SanityPost,
+} from "@/lib/sanity";
 
-const remoteWisp = buildWispClient({
-  blogId: config.blogId,
-});
-
-const WISP_API_BASE = "https://www.wisp.blog/api/v1";
-
-async function getFresh<T>(path: string): Promise<T> {
-  const response = await fetch(`${WISP_API_BASE}/${config.blogId}${path}`, {
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Wisp API request failed: ${response.status}`);
-  }
-
-  return response.json() as Promise<T>;
+// Compatibility adapter: existing components keep their shape while Sanity
+// becomes the only content source for the public blog.
+function toPost(post: SanityPost): GetPostsResult["posts"][number] {
+  const createdAt = new Date(post._createdAt || Date.now());
+  const updatedAt = new Date(post._updatedAt || post._createdAt || Date.now());
+  return {
+    id: post._id,
+    createdAt,
+    teamId: "sanity",
+    description: post.excerpt || "",
+    title: post.title,
+    content: post.bodyMarkdown || "",
+    slug: post.slug,
+    image: post.coverImageUrl || null,
+    authorId: "sanity-author",
+    updatedAt,
+    publishedAt: createdAt,
+    tags: [],
+    author: { id: "sanity-author", name: "Kurt", image: "/logo.png" },
+  } as GetPostsResult["posts"][number];
 }
 
 export const wisp = {
   async getPosts(options: { limit?: number | "all"; page?: number; query?: string; tags?: string[] } = {}) {
-    if (!config.blogId) {
-      return { posts: [], pagination: { page: 1, limit: options.limit || 6, totalPages: 1, nextPage: null, prevPage: null } };
-    }
-    const params = new URLSearchParams();
-    if (options.page) params.set("page", String(options.page));
-    if (options.limit) params.set("limit", String(options.limit));
-    if (options.query) params.set("query", options.query);
-    options.tags?.forEach((tag) => params.append("tag", tag));
-    return getFresh<GetPostsResult>(`/posts?${params.toString()}`);
+    const all = await getApprovedSanityPosts(100);
+    const filtered = options.query
+      ? all.filter((post) => `${post.title} ${post.excerpt || ""}`.toLowerCase().includes(options.query!.toLowerCase()))
+      : all;
+    const limit = options.limit === "all" ? Math.max(filtered.length, 1) : Number(options.limit || 6);
+    const page = options.page || 1;
+    const posts = filtered.slice((page - 1) * limit, page * limit).map(toPost);
+    return {
+      posts,
+      pagination: {
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
+        nextPage: page * limit < filtered.length ? page + 1 : null,
+        prevPage: page > 1 ? page - 1 : null,
+      },
+    } as GetPostsResult;
   },
   async getPost(slug: string) {
-    if (!config.blogId) return { post: null };
-    return getFresh<GetPostResult>(`/posts/${encodeURIComponent(slug)}`);
+    const post = await getApprovedSanityPost(slug);
+    return { post: post ? toPost(post) : null } as GetPostResult;
   },
   async getRelatedPosts({ slug, limit = 4 }: { slug: string; limit?: number }) {
-    if (!config.blogId) return { posts: [] };
-    return getFresh<GetRelatedPostsResult>(`/posts/${encodeURIComponent(slug)}/related?limit=${limit}`);
+    const posts = (await getApprovedSanityPosts(100))
+      .filter((post) => post.slug !== slug)
+      .slice(0, limit)
+      .map((post) => ({ ...toPost(post), distance: 0 }));
+    return { posts } as GetRelatedPostsResult;
   },
   async getTags() {
-    if (!config.blogId) return { tags: [] };
-    return getFresh<GetTagsResult>(`/tags`);
+    return {
+      tags: [],
+      pagination: { page: 1, limit: 0, totalPages: 0, totalTags: 0, nextPage: null, prevPage: null },
+    } as GetTagsResult;
   },
-  async getComments(input: any) {
-    return remoteWisp.getComments(input);
+  async getComments(_input?: unknown) {
+    return {
+      config: { enabled: false, allowUrls: false, allowNested: false, signUpMessage: null },
+      comments: [],
+      pagination: { page: 1, limit: 0, totalPages: 0, totalComments: 0 },
+    };
   },
-  async createComment(input: any) {
-    return remoteWisp.createComment(input);
+  async createComment(_input?: unknown) {
+    return { success: false, message: "Comments are disabled while Sanity is the content source." };
   },
 };
 
