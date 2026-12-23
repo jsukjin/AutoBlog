@@ -1,38 +1,4 @@
 import urlJoin from "url-join";
-interface Category {
-  label: string;
-  tag: string;
-  description: string;
-}
-
-const categories: Category[] = [
-  {
-    label: "Foundation Model",
-    tag: "foundation-model",
-    description: "Insights on powerful AI models at the foundation of tech.",
-  },
-  {
-    label: "Engineering",
-    tag: "engineering",
-    description: "Innovative engineering driving AI advancements.",
-  },
-  {
-    label: "Jobs",
-    tag: "jobs",
-    description: "Explore AI job trends and opportunities shaping a brighter future.",
-  },
-  {
-    label: "Startups",
-    tag: "startup",
-    description: "Spotlight on innovative AI startups transforming industries.",
-  },
-  {
-    label: "Ethics",
-    tag: "ethics",
-    description: "Promoting responsible AI for positive impact.",
-  },
-];
-
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://auto-blog-steel.vercel.app";
 
 export const config = {
@@ -44,5 +10,4 @@ export const config = {
   description:
     process.env.NEXT_PUBLIC_BLOG_DESCRIPTION ||
     "블로그 자동화와 개발 경험을 기록하는 Kurtblog",
-  categories,
 };

@@ -44,8 +44,8 @@ export default async function Page(
   } = params;
 
   const searchParams = await props.searchParams;
-  const category = config.categories.find((c) => c.tag === tag);
-  const { label, description } = category || {
+  const category = (await wisp.getCategories()).find((item) => item.slug === tag);
+  const { label, description } = category ? { label: category.title, description: category.description || "" } : {
     label: `#${tag}`,
     description: `Blog posts tagged with #${tag}`,
   };
@@ -69,7 +69,11 @@ export default async function Page(
         ]}
       />
       <div className="container mx-auto max-w-6xl">
-        <FilterBar active={tag} className="my-8" />
+        <FilterBar
+          active={tag}
+          categories={(await wisp.getCategories()).map((item) => ({ label: item.title, tag: item.slug }))}
+          className="my-8"
+        />
         <BlogPostList posts={result.posts} />
         <PostPagination
           pagination={result.pagination}

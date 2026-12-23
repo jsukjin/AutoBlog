@@ -7,7 +7,8 @@ export type SanityPost = {
   title: string;
   slug: string;
   excerpt?: string;
-  category?: string;
+  categorySlug?: string;
+  categoryTitle?: string;
   coverImageUrl?: string;
   bodyMarkdown?: string;
   reviewStatus?: "needs_review" | "approved" | "rejected";
@@ -16,6 +17,15 @@ export type SanityPost = {
   sourceUrls?: string[];
   _createdAt?: string;
   _updatedAt?: string;
+};
+
+export type SanityCategory = {
+  _id: string;
+  title: string;
+  slug: string;
+  description?: string;
+  order?: number;
+  isActive?: boolean;
 };
 
 // Project ID and dataset are public Sanity identifiers. Keeping safe defaults
@@ -52,14 +62,20 @@ export async function sanityQuery<T>(query: string, params: Record<string, unkno
 // Only approved documents are returned to the public site. Drafts stay in Studio.
 export function getApprovedSanityPosts(limit = 20, category?: string) {
   return sanityQuery<SanityPost[]>(
-    `*[_type == "post" && reviewStatus == "approved" && !(_id in path("drafts.**")) && (!defined($category) || category == $category)] | order(_createdAt desc)[0...$limit]{_id,title,"slug":slug.current,excerpt,category,coverImageUrl,bodyMarkdown,reviewStatus,generatedBy,generationId,sourceUrls,_createdAt,_updatedAt}`,
+    `*[_type == "post" && reviewStatus == "approved" && !(_id in path("drafts.**")) && (!defined($category) || category->slug.current == $category || category == $category)] | order(_createdAt desc)[0...$limit]{_id,title,"slug":slug.current,excerpt,"categorySlug":coalesce(category->slug.current, category),"categoryTitle":coalesce(category->title, category),coverImageUrl,bodyMarkdown,reviewStatus,generatedBy,generationId,sourceUrls,_createdAt,_updatedAt}`,
     { limit, category: category || null },
   );
 }
 
 export function getApprovedSanityPost(slug: string) {
   return sanityQuery<SanityPost | null>(
-    `*[_type == "post" && reviewStatus == "approved" && slug.current == $slug && !(_id in path("drafts.**"))][0]{_id,title,"slug":slug.current,excerpt,category,coverImageUrl,bodyMarkdown,reviewStatus,generatedBy,generationId,sourceUrls,_createdAt,_updatedAt}`,
+    `*[_type == "post" && reviewStatus == "approved" && slug.current == $slug && !(_id in path("drafts.**"))][0]{_id,title,"slug":slug.current,excerpt,"categorySlug":coalesce(category->slug.current, category),"categoryTitle":coalesce(category->title, category),coverImageUrl,bodyMarkdown,reviewStatus,generatedBy,generationId,sourceUrls,_createdAt,_updatedAt}`,
     { slug },
+  );
+}
+
+export function getSanityCategories() {
+  return sanityQuery<SanityCategory[]>(
+    `*[_type == "category" && isActive != false && !(_id in path("drafts.**"))] | order(order asc, title asc){_id,title,"slug":slug.current,description,order,isActive}`,
   );
 }

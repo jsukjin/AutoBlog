@@ -4,18 +4,18 @@ import { Search, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { KeyboardEvent } from "react";
 import { useEffect, useRef, useState } from "react";
-import { config } from "../config";
 import { cn } from "../lib/utils";
 import Link from "next/link";
 
-const categories = [{ label: "Latest", tag: "latest" }, ...config.categories];
+type NavigationCategory = { label: string; tag: string };
 
 export interface BlogNavigationBarProps {
   className?: string;
   active: string;
+  categories?: NavigationCategory[];
 }
 
-export const FilterBar = ({ className, active }: BlogNavigationBarProps) => {
+export const FilterBar = ({ className, active, categories = [] }: BlogNavigationBarProps) => {
   const param = useSearchParams();
   const [searchText, setSearchText] = useState<string>(
     param.get("query") || ""
@@ -56,6 +56,8 @@ export const FilterBar = ({ className, active }: BlogNavigationBarProps) => {
     }
   };
 
+  const navigationCategories = [{ label: "Latest", tag: "latest" }, ...categories];
+
   return (
     <div className={cn("flex items-center justify-between px-4", className)}>
       {isSearchActive ? (
@@ -77,7 +79,7 @@ export const FilterBar = ({ className, active }: BlogNavigationBarProps) => {
       ) : (
         <div className="flex w-full items-center justify-between">
           <div className="flex gap-2 whitespace-nowrap  overflow-x-auto">
-            {categories.map((category) => (
+            {navigationCategories.map((category) => (
               <Link
                 href={
                   category.tag === "latest" ? `/` : `/category/${category.tag}`

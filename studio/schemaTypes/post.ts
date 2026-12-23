@@ -17,17 +17,8 @@ export const post = defineType({
     defineField({
       name: 'category',
       title: 'Category',
-      type: 'string',
-      options: {
-        list: [
-          {title: 'Foundation Model', value: 'foundation-model'},
-          {title: 'Engineering', value: 'engineering'},
-          {title: 'Jobs', value: 'jobs'},
-          {title: 'Startups', value: 'startup'},
-          {title: 'Ethics', value: 'ethics'},
-        ],
-        layout: 'dropdown',
-      },
+      type: 'reference',
+      to: [{type: 'category'}],
       validation: (rule) => rule.required(),
     }),
     defineField({

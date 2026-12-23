@@ -52,12 +52,23 @@ def slugify(value: str) -> str:
     return value.strip("-") or "autoblog-draft"
 
 
-def create_draft(title: str, image_url: str, category: str = "engineering") -> dict:
+def create_draft(title: str, image_url: str, category_slug: str = "engineering") -> dict:
     config = load_local_config()
     project_id = required("SANITY_PROJECT_ID", config, "projectId")
     dataset = setting("SANITY_DATASET", config, "dataset", "production")
     api_version = setting("SANITY_API_VERSION", config, "apiVersion", "2025-02-19").lstrip("v")
     token = required("SANITY_API_TOKEN", config, "token")
+
+    query_endpoint = f"https://{project_id}.api.sanity.io/v{api_version}/data/query/{dataset}"
+    category_response = requests.get(
+        query_endpoint,
+        params={"query": '*[_type == "category" && slug.current == $slug][0]._id', "$slug": json.dumps(category_slug)},
+        headers={"Authorization": f"Bearer {token}"},
+        timeout=30,
+    )
+    if not category_response.ok or not category_response.json().get("result"):
+        raise SystemExit(f"Sanity category not found: {category_slug}. Create it in Studio first.")
+    category_id = category_response.json()["result"]
 
     slug = slugify(title)
     # Sanity document IDs must use ASCII-safe path elements. Keep the Korean
@@ -70,7 +81,7 @@ def create_draft(title: str, image_url: str, category: str = "engineering") -> d
         "title": title,
         "slug": {"_type": "slug", "current": slug},
         "excerpt": "Python에서 생성한 아주 간단한 테스트 글입니다.",
-        "category": category,
+        "category": {"_type": "reference", "_ref": category_id},
         "coverImageUrl": image_url,
         "bodyMarkdown": "# 테스트 글\n\nPython이 만든 첫 번째 초안입니다.\n\n이미지는 Cloudflare R2 URL을 사용합니다.",
         "reviewStatus": "needs_review",

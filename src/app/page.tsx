@@ -33,12 +33,16 @@ export default async function Page(
     query: searchParams?.query,
     page,
   });
+  const categories = (await wisp.getCategories()).map((category) => ({
+    label: category.title,
+    tag: category.slug,
+  }));
 
   return (
     <>
       <FullWidthHeader title={title} description={description} />
       <div className="container mx-auto max-w-6xl">
-        <FilterBar active="latest" className="my-8" />
+        <FilterBar active="latest" categories={categories} className="my-8" />
         <BlogPostList posts={result.posts} />
         <PostPagination
           pagination={result.pagination}

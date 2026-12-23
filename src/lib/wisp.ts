@@ -7,6 +7,7 @@ import {
 import {
   getApprovedSanityPost,
   getApprovedSanityPosts,
+  getSanityCategories,
   type SanityPost,
 } from "@/lib/sanity";
 
@@ -27,7 +28,7 @@ function toPost(post: SanityPost): GetPostsResult["posts"][number] {
     authorId: "sanity-author",
     updatedAt,
     publishedAt: createdAt,
-    tags: post.category ? [{ id: post.category, name: post.category }] : [],
+    tags: post.categorySlug ? [{ id: post.categorySlug, name: post.categorySlug }] : [],
     author: { id: "sanity-author", name: "Kurt", image: "/logo.png" },
   } as GetPostsResult["posts"][number];
 }
@@ -65,10 +66,14 @@ export const wisp = {
     return { posts } as GetRelatedPostsResult;
   },
   async getTags() {
+    const categories = await getSanityCategories();
     return {
-      tags: [],
-      pagination: { page: 1, limit: 0, totalPages: 0, totalTags: 0, nextPage: null, prevPage: null },
+      tags: categories.map((item) => ({ id: item.slug, name: item.slug })),
+      pagination: { page: 1, limit: categories.length, totalPages: 1, totalTags: categories.length, nextPage: null, prevPage: null },
     } as GetTagsResult;
+  },
+  async getCategories() {
+    return getSanityCategories();
   },
   async getComments(_input?: unknown) {
     return {
