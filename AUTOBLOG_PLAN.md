@@ -1,278 +1,218 @@
-# AutoBlog 구현 계획
+# AutoBlog 현재 구현 계획 및 운영 기준
 
-이 문서는 `jsukjin/AutoBlog` 저장소의 현재 상태와 다음 구현 순서를 기록한 작업 기준서입니다.
+이 문서는 다른 AI 또는 개발자가 `jsukjin/AutoBlog` 작업을 이어받을 때 사용하는 기준 문서다. 현재 운영 구조와 이미 완료된 작업을 먼저 설명하고, 이후 자동화 확장 순서를 기록한다.
 
-## 1. 현재 상태
+## 1. 현재 운영 상태
 
-- Wisp Corporate Blog Starter 기반의 Next.js 블로그 적용 완료
-- GitHub 저장소: `https://github.com/jsukjin/AutoBlog`
-- Vercel 프로젝트: `autoblog`
-- 운영 주소: `https://autoblog-flax.vercel.app`
+- 저장소: `https://github.com/jsukjin/AutoBlog`
+- 프레임워크: Next.js 15 + TypeScript + Tailwind CSS
+- Vercel 프로젝트: `auto-blog` / 팀 `blog-bab7`
+- 운영 주소: `https://auto-blog-steel.vercel.app`
 - 배포 브랜치: `main`
-- 로컬 테스트 글과 SVG 썸네일 제거
-- `npm run build` 성공 및 Vercel Production 배포 확인
-- 운영 사이트는 Sanity에 `approved` 상태로 Publish된 글만 표시함
-- Sanity Studio에서 초안을 검토하고 Publish하는 단일 CMS 흐름으로 통일함
+- CMS: Sanity (`projectId=6q43sdo9`, `dataset=production`)
+- 이미지 저장소: Cloudflare R2 공개 URL
+- 콘텐츠 원본: Sanity
+- GitHub PR 승인 흐름: 사용하지 않음
 
-## 2. 목표 아키텍처
-
-```text
-키워드 수집
-  -> Airtable 또는 Google Sheets
-  -> Cloudflare Worker API
-  -> Cloudflare Queue
-  -> 검색·자료 수집
-  -> AI 초안 생성
-  -> 검토용 CMS(Sanity Studio)
-  -> 사용자가 승인/발행
-  -> Next.js 블로그(Vercel)
-  -> 이미지 저장(Cloudflare R2)
-```
-
-핵심 원칙은 AI가 자동으로 바로 공개하지 않고, 초안 생성 후 사람이 검토하고 발행하는 것입니다.
-
-## 3. 우선순위별 다음 단계
-
-### 1단계: 콘텐츠 관리 방식 확정
-
-현재 콘텐츠 공급원은 Sanity입니다. Sanity Studio에서 글을 작성하고 초안을 검토한 뒤 Publish하면 Vercel 블로그가 공개 문서를 읽습니다.
-
-필요한 값:
-
-```env
-SANITY_PROJECT_ID=6q43sdo9
-SANITY_DATASET=production
-SANITY_API_VERSION=2025-02-19
-```
-
-확인할 것:
-
-- Sanity Studio에서 글 작성, 임시 저장, 발행이 가능한지
-- 작성자와 카테고리 입력 규칙
-- 대표 이미지 업로드 및 썸네일 노출 방식
-- 발행된 글이 Vercel 사이트에 표시되는지
-
-Sanity 초안은 Studio와 Sanity API로 관리하고, 공개 사이트는 `reviewStatus == "approved"`인 비-Draft 문서만 읽습니다.
-
-구현된 서버 API:
-
-- `GET /api/keywords?status=review`: Airtable에서 검토 대상 키워드 조회
-- `scripts/create_sanity_draft.py`: Python에서 Sanity Draft 생성
-
-두 API 모두 `Authorization: Bearer $AUTOMATION_API_TOKEN` 또는 `x-automation-token`이 필요합니다.
-
-### 2단계: 이미지 저장소 R2 연결
-
-이미지 파일은 R2에 저장하고 블로그에는 공개 URL만 저장합니다.
-
-권장 버킷 구조:
+현재 사용자 흐름:
 
 ```text
-blog/
-  thumbnails/YYYY/MM/
-  content/YYYY/MM/
-  authors/
+Python/n8n이 Sanity Draft 생성
+        ↓
+Sanity Studio에서 사람이 검토·수정
+        ↓
+reviewStatus = approved 설정 후 Publish
+        ↓
+Sanity Webhook → Vercel Deploy Hook
+        ↓
+Vercel이 한 번 빌드하며 Sanity의 승인 글 조회
+        ↓
+정적 HTML/캐시 배포
 ```
 
-필요한 Cloudflare 설정:
+방문자가 블로그를 열 때마다 Sanity API를 호출하지 않는다. Publish 때 실행된 Vercel 빌드 결과를 방문자에게 제공한다.
 
-- R2 bucket 생성
-- 공개 접근용 Custom Domain 또는 제한된 이미지 전달 방식 결정
-- Worker에서 업로드 URL 발급 API 구현
-- 파일 타입, 용량, 확장자 검증
-- 썸네일과 본문 이미지의 크기 제한 분리
+## 2. 구현 완료 항목
 
-주의: R2 Access Key와 Secret은 브라우저 코드나 GitHub에 넣지 않고 Vercel/Cloudflare의 환경 변수에만 저장합니다.
+### 블로그와 Sanity 연결
 
-### 3단계: 키워드 관리표 구축
+- `src/lib/sanity.ts`: Sanity Query API 클라이언트. `reviewStatus == "approved"`이고 Draft가 아닌 글만 조회하며 `cache: "force-cache"`를 사용한다.
+- `src/lib/wisp.ts`: 이름은 Wisp 호환 어댑터지만 실제 공개 콘텐츠는 Sanity에서 읽는다. Sanity 글을 기존 템플릿 컴포넌트 형식으로 변환한다.
+- `src/app/page.tsx`: 홈 목록 정적 생성. 검색은 빌드된 글 목록을 브라우저에서 필터링한다.
+- `src/app/post/[slug]/page.tsx`: `generateStaticParams()`로 승인 글의 상세 페이지를 정적 생성한다.
+- `src/app/category/[tag]/page.tsx`: Sanity 카테고리별 정적 페이지를 생성한다.
+- `src/app/category/page.tsx`, `src/app/rss/route.ts`, `src/app/sitemap.ts`: 정적 생성한다.
 
-초기 저장소는 Airtable로 선택하고 서버 전용 조회 클라이언트를 구현했습니다.
+### 자동 재배포
 
-권장 필드:
+- Vercel Deploy Hook: `sanity-publish`
+- Sanity Webhook: `sanity-publish-to-vercel`
+- Dataset: `production`
+- Trigger: `Create` + `Update`
+- Filter: `_type == 'post'`
+- Draft 변경 감지: 비활성화
 
-| 필드 | 설명 |
-|---|---|
-| keyword | 핵심 키워드 |
-| intent | 정보성, 비교, 구매 등 검색 의도 |
-| status | idea, researching, draft, review, published |
-| priority | 우선순위 |
-| target_date | 발행 목표일 |
-| notes | 참고 메모 |
-| article_url | 발행 후 URL |
+모든 Publish된 post 변경이 Vercel 빌드를 시작한다. 실제 블로그 노출 여부는 빌드 쿼리의 `reviewStatus == "approved"`가 결정한다. 승인 글을 `rejected`로 바꾸고 Publish하면 다음 빌드에서 사이트에서 제거된다.
 
-### 4단계: 자동화 Worker와 Queue 구현
+상세 설정은 [`docs/SANITY_DEPLOY_HOOK_WORKFLOW.md`](docs/SANITY_DEPLOY_HOOK_WORKFLOW.md)를 참고한다.
 
-Cloudflare Worker는 요청을 접수하고, Queue는 시간이 걸리는 작업을 비동기로 처리합니다.
+### Python Draft 생성
 
-권장 큐:
+- `scripts/create_sanity_draft.py`: Sanity에 `drafts.python-draft-*` 문서를 만들고, 활성 카테고리 중 첫 번째 카테고리를 연결한다. 상태는 `needs_review`이며 R2 URL을 대표 이미지와 Markdown 본문 이미지에 사용한다.
+- `run_sanity_draft.bat`: Windows 더블클릭 실행 파일
+- `scripts/run_sanity_draft.ps1`: BAT에서 Python을 호출하는 보조 스크립트
 
-- `keyword-research`: 키워드별 검색 자료 수집
-- `article-outline`: 4~5개 관련 주제와 글 구조 생성
-- `article-draft`: AI 초안 생성
-- `image-process`: 이미지 검증 및 R2 저장
-- `publish-sync`: 검토 완료 콘텐츠를 CMS에 반영
-
-각 메시지는 재처리를 고려해 다음 형태를 사용합니다.
-
-```json
-{
-  "jobId": "unique-job-id",
-  "keyword": "cloudflare r2 blog image",
-  "step": "article-outline",
-  "attempt": 1,
-  "createdAt": "2026-12-22T00:00:00.000Z"
-}
+```bat
+run_sanity_draft.bat
+run_sanity_draft.bat "테스트 제목" "https://R2_PUBLIC_URL/test.jpg"
 ```
 
-필수 안전장치:
+인수를 생략하면 `scripts/sanity.local.json`의 이미지 URL을 사용한다. 이 파일은 `.gitignore` 대상이며 토큰을 Git에 커밋하지 않는다.
 
-- 중복 작업 방지용 `jobId`
-- 실패 시 재시도 횟수 제한
-- 실패 메시지용 dead-letter queue
-- API 요청 제한과 인증 토큰
-- 원문 출처 URL 보관
-- AI 결과를 자동 공개하지 않는 승인 상태
-
-### 5단계: 검색 및 AI 작성 기능
-
-자동화 순서는 다음과 같습니다.
-
-1. 키워드의 검색 의도와 대상 독자를 정의
-2. 신뢰할 수 있는 자료 4~5개 수집
-3. 자료별 URL, 제목, 핵심 주장, 날짜 저장
-4. 자료를 바탕으로 목차와 내부 링크 계획 생성
-5. AI가 초안 작성
-6. 사실 확인, 중복 문장, 출처 누락 검사
-7. 사람이 CMS에서 수정 후 발행
-
-AI가 생성한 글에는 반드시 다음 메타데이터를 남깁니다.
-
-- 사용한 키워드
-- 참고한 출처 목록
-- 생성 시각
-- 사용한 모델
-- 검토 상태
-- 최종 수정자
-
-## 4. 저장소 구현 규칙
+## 3. 주요 파일 구조
 
 ```text
 AutoBlog/
-  src/
-    app/                 # 페이지와 라우트
-    components/          # 화면 컴포넌트
-    lib/                 # Wisp, R2, API 클라이언트
-    content/             # 글별 카테고리/폴더/본문/이미지 메모
-    data/                # 로컬 fallback 목록
-    config.ts            # 사이트 기본 설정
-  public/                # 정적 이미지와 아이콘
-  docs/                  # 상세 설계 문서
-  AUTOBLOG_PLAN.md       # 현재 문서
+├─ src/
+│  ├─ app/                         # Next.js 페이지와 API 라우트
+│  ├─ components/                 # 블로그 UI
+│  ├─ lib/
+│  │  ├─ sanity.ts                 # Sanity Query API
+│  │  ├─ wisp.ts                   # Sanity → 템플릿 호환 어댑터
+│  │  ├─ airtable.ts               # 키워드 저장소 클라이언트
+│  │  └─ automation-auth.ts        # 자동화 API 인증
+│  └─ content/README.md            # 레거시 로컬 글 구조 설명
+├─ studio/
+│  ├─ sanity.config.ts
+│  └─ schemaTypes/{post,category}.ts
+├─ scripts/
+│  ├─ create_sanity_draft.py       # Python Draft 생성
+│  ├─ run_sanity_draft.ps1         # Windows 실행 보조
+│  └─ sanity.local.json            # 로컬 전용, Git 제외
+├─ run_sanity_draft.bat
+├─ docs/
+├─ AUTOBLOG_PLAN.md
+└─ package.json
 ```
 
-구현 시 지킬 규칙:
+`src/content`의 글별 폴더 구조는 로컬 보관을 위한 레거시 문서다. 현재 공개 콘텐츠의 원본과 검토 상태는 Git 파일이 아니라 Sanity에서 관리한다.
 
-- 외부 API 호출은 `src/lib` 안에 캡슐화
-- 화면 컴포넌트에서 API Key를 직접 사용하지 않기
-- 이미지 URL은 하드코딩하지 않고 CMS/R2 데이터에서 받기
-- 새 기능마다 로컬 build와 Vercel Preview를 확인
-- `main`에는 검증된 변경만 병합
+## 4. 환경 변수
 
-### 글별 로컬 콘텐츠 구조
-
-테스트 글과 CMS 연결 전의 로컬 콘텐츠는 글마다 독립 폴더로 관리합니다.
-
-```text
-src/content/[category]/[order]-[slug]/
-├─ post.ts         # 제목, 설명, 태그, 대표 이미지 URL, 발행일
-├─ content.ts      # HTML 본문
-└─ pic/            # 글 전용 로컬 이미지 또는 이미지 메모
-```
-
-운영 이미지는 Cloudflare R2에 올리고 `post.ts` 또는 `content.ts`에 R2 URL을 기록합니다. 저장소의 `pic/`은 임시 첨부나 원본 관리가 필요할 때만 사용합니다. 모든 글은 Next.js의 공통 `/post/[slug]` 페이지가 렌더링하므로 글마다 페이지 코드를 복제하지 않습니다.
-
-## 5. 환경 변수 계획
-
-### 현재 또는 예정
+Vercel Production에는 다음 서버 환경 변수가 필요하다.
 
 ```env
-# 블로그
-NEXT_PUBLIC_BASE_URL=https://auto-blog-steel.vercel.app
-NEXT_PUBLIC_BLOG_ID=
-
-# CMS 선택에 따라 사용
-WISP_API_KEY=
 SANITY_PROJECT_ID=6q43sdo9
 SANITY_DATASET=production
 SANITY_API_VERSION=2025-02-19
-SANITY_API_TOKEN=
+SANITY_API_TOKEN=<server-only-token>
+```
 
-# Cloudflare R2
-R2_ACCOUNT_ID=
-R2_ACCESS_KEY_ID=
-R2_SECRET_ACCESS_KEY=
-R2_BUCKET_NAME=
-R2_PUBLIC_URL=
+자동화 확장용 변수:
 
-# 자동화 및 AI
+```env
 AIRTABLE_TOKEN=
 AIRTABLE_BASE_ID=
 AIRTABLE_TABLE_NAME=Keywords
 AUTOMATION_API_TOKEN=
 OPENAI_API_KEY=
 SEARCH_API_KEY=
-WORKER_INTERNAL_TOKEN=
+R2_ACCOUNT_ID=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+R2_BUCKET_NAME=
+R2_PUBLIC_BASE_URL=
 ```
 
-실제 값은 `.env.local`, Vercel Environment Variables, Cloudflare Worker Secrets에만 저장합니다. `.env.example`에는 변수명만 기록합니다.
+보안 규칙:
 
-## 6. 운영 방식
+- Sanity 토큰, R2 Secret, Airtable 토큰, AI 키는 Git에 저장하지 않는다.
+- `scripts/sanity.local.json`은 로컬 테스트 전용이며 커밋하지 않는다.
+- 브라우저에 필요한 값은 공개 URL과 Sanity Project ID 정도로 제한한다.
+- R2 쓰기 권한과 이미지 공개 읽기 권한을 분리한다.
 
-### 수동 발행
+## 5. 검증 명령
 
-1. 키워드 표에서 상태를 `idea`로 등록
-2. Worker가 조사 자료와 목차 생성
-3. AI가 초안 생성
-4. CMS에서 썸네일, 카테고리, 작성자, 본문 확인
-5. 사람이 수정하고 Publish
-6. Vercel 사이트에서 실제 URL과 OG 이미지 확인
+```powershell
+cd "C:\Users\jsukjin\Documents\ChatGPT\블로그자동화\AutoBlog"
+npm run build
+```
 
-### 자동화 발행으로 확장할 때
+정상적인 빌드에서는 홈, 카테고리, 포스트, RSS, sitemap이 `Static` 또는 `SSG`로 표시되어야 한다. Vercel의 npm deprecated·audit 메시지는 경고일 수 있으며, 배포 상태가 `Ready`인지 먼저 확인한다.
 
-자동 발행은 마지막 단계에서 선택합니다. 초기에는 반드시 `review` 상태에서 멈추게 하여 잘못된 정보나 저작권 문제가 공개되지 않도록 합니다.
+Python Draft 테스트:
 
-## 7. 검수 체크리스트
+```powershell
+$py = "C:\Users\jsukjin\AppData\Local\Python\bin\python.exe"
+& $py scripts\create_sanity_draft.py "테스트 제목" "https://R2_PUBLIC_URL/test.jpg"
+```
 
-- [ ] Wisp Blog ID를 Vercel에 등록
-- [ ] Wisp API Key를 Vercel에 등록(REST API가 활성화된 계정)
-- [ ] Airtable Base ID, Table 이름, Token을 Vercel에 등록
-- [ ] `AUTOMATION_API_TOKEN`을 Vercel에 등록
-- [ ] 실제 CMS 글 1개 작성 및 사이트 노출 확인
-- [ ] 작성자와 카테고리 필수값 규칙 확정
-- [ ] 대표 이미지와 썸네일 노출 확인
-- [ ] R2 이미지 업로드 API 구현
-- [ ] Airtable 또는 Google Sheets 선택
-- [ ] Cloudflare Worker 생성
-- [ ] Queue와 실패 큐 생성
-- [ ] 검색 API 연결
-- [ ] AI 초안 생성 API 연결
-- [ ] 사람 검토 상태와 발행 승인 흐름 구현
-- [ ] RSS, sitemap, SEO 메타데이터 확인
-- [ ] 모바일 화면 및 이미지 최적화 확인
-- [ ] 운영 로그와 비용 제한 설정
+## 6. 수동 운영 절차
 
-## 8. 권장 진행 순서
+1. Python/n8n으로 Draft를 생성한다.
+2. Sanity Studio에서 제목, 본문, 카테고리, 대표 이미지, 출처를 확인한다.
+3. 필요한 내용을 수정한다.
+4. `reviewStatus`를 `approved`로 설정한다.
+5. Sanity에서 Publish한다.
+6. Sanity Webhook delivery와 Vercel Deployments에서 새 배포를 확인한다.
+7. 배포가 `Ready`가 된 뒤 블로그 URL에서 확인한다.
 
-다음 작업은 아래 순서로 진행합니다.
+Draft 저장만으로는 블로그에 노출되지 않는다. Publish하지 않으면 Vercel 빌드도 시작되지 않는다.
 
-1. Sanity CMS 실제 연결 및 CMS 글 1개 발행
-2. 이미지 업로드 요구사항 확정
-3. Cloudflare R2 연결
-4. 키워드 관리용 Airtable 또는 Google Sheets 선택
-5. Worker/Queue로 키워드 조사 자동화
-6. AI 목차 생성
-7. AI 초안 생성 후 CMS 임시 글로 저장
-8. 검수 화면과 발행 승인 흐름 보완
-9. 모니터링, 비용 제한, 오류 재처리 추가
+## 7. 다음 구현 우선순위
 
-현재 운영 흐름은 **Sanity Studio에서 작성 → 초안 검토/프리뷰 → Publish → Vercel 공개 확인**입니다.
+### 우선순위 A: 운영 안정화
+
+- [ ] Sanity Studio에서 작성자 필드와 카테고리 필수 규칙 확정
+- [ ] 대표 이미지가 없는 글의 placeholder 정책 확정
+- [ ] Webhook delivery 실패 알림 추가
+- [ ] 게시 글 수가 100개를 넘을 때 Sanity Query pagination 구현
+- [ ] Vercel 배포 후 운영 URL에서 새 글·카테고리·본문 이미지 확인 자동화
+
+### 우선순위 B: R2 업로드 자동화
+
+- [ ] R2 버킷과 공개 도메인 확정
+- [ ] 이미지 MIME type·용량·확장자 검증
+- [ ] Python/n8n용 R2 업로드 모듈 구현
+- [ ] 썸네일과 본문 이미지 경로 규칙 적용
+- [ ] 실패 업로드 재시도와 중복 파일명 방지
+
+권장 경로:
+
+```text
+blog/thumbnails/YYYY/MM/<slug>-cover.ext
+blog/content/YYYY/MM/<slug>/<filename>.ext
+```
+
+### 우선순위 C: 키워드·AI 자동화
+
+- [ ] Airtable 또는 Supabase 중 하나를 최종 선택
+- [ ] 키워드 상태를 `idea → researching → draft → review → published`로 관리
+- [ ] 검색 API로 관련 자료 4~5개와 URL 저장
+- [ ] AI 목차와 Markdown 초안 생성
+- [ ] 출처, 생성 시각, 모델, 비용을 Sanity 문서에 기록
+- [ ] 중복 `jobId`, retry, dead-letter queue를 포함한 Cloudflare Worker/Queue 구현
+
+권장 자동화 흐름:
+
+```text
+키워드 저장소
+  → Cloudflare Worker
+  → Cloudflare Queue
+  → 검색 자료 수집
+  → AI 초안 생성
+  → R2 이미지 업로드
+  → Sanity Draft 생성
+  → 사람 검토 및 Publish
+  → Vercel 정적 배포
+```
+
+## 8. 절대 지켜야 할 기준
+
+- AI가 생성한 글을 승인 전 공개하지 않는다.
+- 검색 결과를 그대로 복사하지 않고 요약·재구성한다.
+- 출처 URL과 생성 상태를 남긴다.
+- 외부 API 요청에는 timeout, retry, rate limit, 비용 제한을 둔다.
+- 변경 후 `npm run build`를 실행한다.
+- 공개 사이트의 콘텐츠 원본은 Sanity 하나로 유지한다.
+- GitHub PR 흐름을 다시 도입하지 않는다. 현재 승인 지점은 Sanity Publish다.
