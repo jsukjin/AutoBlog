@@ -4,6 +4,7 @@ import {
   GetRelatedPostsResult,
   GetTagsResult,
 } from "@wisp-cms/client";
+import { marked } from "marked";
 import {
   getApprovedSanityPost,
   getApprovedSanityPosts,
@@ -22,7 +23,9 @@ function toPost(post: SanityPost): GetPostsResult["posts"][number] {
     teamId: "sanity",
     description: post.excerpt || "",
     title: post.title,
-    content: post.bodyMarkdown || "",
+    // Sanity stores the editorial body as Markdown. The existing template
+    // renders HTML, so convert it at the server boundary before rendering.
+    content: post.bodyMarkdown ? marked.parse(post.bodyMarkdown) : "",
     slug: post.slug,
     image: post.coverImageUrl || null,
     authorId: "sanity-author",
