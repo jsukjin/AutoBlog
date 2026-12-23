@@ -7,9 +7,9 @@
     "deploy": "sanity deploy"
   },
   "dependencies": {
-    "@sanity/vision": "latest",
-    "sanity": "latest",
-    "styled-components": "latest"
+    "@sanity/vision": "3.99.0",
+    "sanity": "3.99.0",
+    "styled-components": "6.7.0"
   },
   "devDependencies": {
     "typescript": "latest"
