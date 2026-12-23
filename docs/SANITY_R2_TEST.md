@@ -11,7 +11,7 @@
 
 ## Test steps
 
-1. Create a Sanity project and `production` dataset in Sanity Manage. The project ID is required before the connection can be live.
+1. The AutoBlog Sanity project is `6q43sdo9` with the `production` dataset.
 2. Create a Sanity API token with write access to the dataset.
 3. Upload one test image to R2 and copy its public URL.
 4. Copy `studio/.env.example` to `studio/.env` and fill in the project ID/dataset.
