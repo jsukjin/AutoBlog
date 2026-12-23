@@ -3,6 +3,8 @@ import {
   buildWispClient,
   GetPostsResult,
   GetPostResult,
+  GetRelatedPostsResult,
+  GetTagsResult,
 } from "@wisp-cms/client";
 
 const remoteWisp = buildWispClient({
@@ -42,11 +44,11 @@ export const wisp = {
   },
   async getRelatedPosts({ slug, limit = 4 }: { slug: string; limit?: number }) {
     if (!config.blogId) return { posts: [] };
-    return getFresh(`/posts/${encodeURIComponent(slug)}/related?limit=${limit}`);
+    return getFresh<GetRelatedPostsResult>(`/posts/${encodeURIComponent(slug)}/related?limit=${limit}`);
   },
   async getTags() {
     if (!config.blogId) return { tags: [] };
-    return getFresh(`/tags`);
+    return getFresh<GetTagsResult>(`/tags`);
   },
   async getComments(input: any) {
     return remoteWisp.getComments(input);
