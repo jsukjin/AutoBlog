@@ -4,66 +4,49 @@ import {
   GetPostsResult,
   GetPostResult,
 } from "@wisp-cms/client";
-import { localPosts } from "@/data/localPosts";
 
 const remoteWisp = buildWispClient({
   blogId: config.blogId,
 });
 
-const localTags = localPosts.flatMap((post) => post.tags);
+const WISP_API_BASE = "https://www.wisp.blog/api/v1";
 
-// Keep the Wisp CMS connection while providing local test posts until a Wisp blog ID is configured.
+async function getFresh<T>(path: string): Promise<T> {
+  const response = await fetch(`${WISP_API_BASE}/${config.blogId}${path}`, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Wisp API request failed: ${response.status}`);
+  }
+
+  return response.json() as Promise<T>;
+}
+
 export const wisp = {
   async getPosts(options: { limit?: number | "all"; page?: number; query?: string; tags?: string[] } = {}) {
-    let remote: any = { posts: [], pagination: { page: 1, limit: options.limit || 6, totalPages: 1, nextPage: null, prevPage: null } };
-    try {
-      remote = await remoteWisp.getPosts(options as any);
-    } catch {
-      // The local test posts keep the site usable before Wisp credentials are configured.
+    if (!config.blogId) {
+      return { posts: [], pagination: { page: 1, limit: options.limit || 6, totalPages: 1, nextPage: null, prevPage: null } };
     }
-    const query = options.query?.toLowerCase();
-    const local = localPosts.filter((post) =>
-      (!options.tags || options.tags.some((tag) => post.tags.some((item) => item.name === tag))) &&
-      (!query || `${post.title} ${post.description} ${post.tags.map((tag) => tag.name).join(" ")}`.toLowerCase().includes(query))
-    );
-    const posts = [...local, ...(remote.posts || [])];
-    const limit = options.limit === "all" ? posts.length : Number(options.limit || 6);
-    const page = Number(options.page || 1);
-    const start = (page - 1) * limit;
-    const pagePosts = posts.slice(start, start + limit);
-    return {
-      posts: pagePosts,
-      pagination: {
-        page,
-        limit,
-        totalPages: Math.max(1, Math.ceil(posts.length / limit)),
-        nextPage: start + limit < posts.length ? page + 1 : null,
-        prevPage: page > 1 ? page - 1 : null,
-      },
-    };
+    const params = new URLSearchParams();
+    if (options.page) params.set("page", String(options.page));
+    if (options.limit) params.set("limit", String(options.limit));
+    if (options.query) params.set("query", options.query);
+    options.tags?.forEach((tag) => params.append("tag", tag));
+    return getFresh<GetPostsResult>(`/posts?${params.toString()}`);
   },
   async getPost(slug: string) {
-    const local = localPosts.find((post) => post.slug === slug);
-    if (local) return { post: local };
-    return remoteWisp.getPost(slug);
+    if (!config.blogId) return { post: null };
+    return getFresh<GetPostResult>(`/posts/${encodeURIComponent(slug)}`);
   },
   async getRelatedPosts({ slug, limit = 4 }: { slug: string; limit?: number }) {
-    const local = localPosts.filter((post) => post.slug !== slug).slice(0, limit);
-    try {
-      const remote = await remoteWisp.getRelatedPosts({ slug, limit });
-      return { posts: [...local, ...(remote.posts || [])].slice(0, limit) };
-    } catch {
-      return { posts: local };
-    }
+    if (!config.blogId) return { posts: [] };
+    return getFresh(`/posts/${encodeURIComponent(slug)}/related?limit=${limit}`);
   },
   async getTags() {
-    try {
-      const remote = await remoteWisp.getTags();
-      const tags = [...localTags, ...(remote.tags || [])];
-      return { tags: tags.filter((tag, index) => tags.findIndex((item) => item.name === tag.name) === index) };
-    } catch {
-      return { tags: localTags };
-    }
+    if (!config.blogId) return { tags: [] };
+    return getFresh(`/tags`);
   },
   async getComments(input: any) {
     return remoteWisp.getComments(input);

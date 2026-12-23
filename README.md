@@ -76,6 +76,31 @@ cp .env.example .env
 
 Note: You will need to populate the `NEXT_PUBLIC_BLOG_ID` variable with the Blog ID obtained from wisp after you've created an account.
 
+## AutoBlog 운영 연결
+
+이 저장소는 Wisp에서 공개된 글만 표시합니다. 로컬 데모 글은 제거했으며, Blog ID가 없으면 목록이 빈 상태로 표시됩니다.
+
+Vercel Environment Variables에 다음 값을 등록하세요.
+
+```env
+NEXT_PUBLIC_BLOG_ID=your-wisp-blog-id
+WISP_API_KEY=your-wisp-rest-api-key
+AIRTABLE_TOKEN=your-airtable-personal-access-token
+AIRTABLE_BASE_ID=appxxxxxxxxxxxxxx
+AIRTABLE_TABLE_NAME=Keywords
+AUTOMATION_API_TOKEN=a-long-random-secret
+```
+
+자동화 API는 다음 흐름을 사용합니다.
+
+1. `GET /api/keywords?status=review`로 Airtable의 검토 대상만 조회합니다.
+2. 초안 생성기는 `POST /api/wisp/drafts`에 `keywordId`, 제목, slug, HTML 본문을 보냅니다.
+3. 서버는 Airtable 레코드의 상태가 실제로 `review`인지 다시 확인합니다.
+4. 확인된 글만 `publishedAt: null`로 Wisp Draft에 생성합니다.
+5. Wisp 관리자에서 내용을 검토하고 Publish합니다.
+
+두 API 요청에는 `Authorization: Bearer $AUTOMATION_API_TOKEN` 헤더가 필요합니다. Wisp API Key와 Airtable Token은 브라우저나 Git에 노출하지 않습니다.
+
 Finally, run the development server:
 
 ```bash

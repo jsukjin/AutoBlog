@@ -1,4 +1,4 @@
-export const revalidate = 60; // 1 minute
+export const dynamic = "force-dynamic";
 
 import { BlogPostList } from "@/components/BlogPostList";
 import { PostPagination } from "@/components/PostPagination";

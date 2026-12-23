@@ -9,10 +9,10 @@
 - Vercel 프로젝트: `autoblog`
 - 운영 주소: `https://autoblog-flax.vercel.app`
 - 배포 브랜치: `main`
-- 로컬 테스트 글 3개 추가
-- 테스트 글 중 2개에 SVG 썸네일 연결
+- 로컬 테스트 글과 SVG 썸네일 제거
 - `npm run build` 성공 및 Vercel Production 배포 확인
-- Wisp CMS 연동 구조는 준비되어 있으며, 실제 Wisp Blog ID가 없을 때는 로컬 테스트 데이터가 fallback으로 사용됨
+- 운영 사이트는 Wisp CMS에 공개된 글만 표시하며 로컬 fallback을 사용하지 않음
+- Airtable 키워드 조회 API와 `review` 상태 검증 후 Wisp Draft 생성 API 골격 구현
 
 ## 2. 목표 아키텍처
 
@@ -41,7 +41,7 @@
 
 ```env
 NEXT_PUBLIC_BLOG_ID=실제_Wisp_Blog_ID
-NEXT_PUBLIC_BASE_URL=https://autoblog-flax.vercel.app
+NEXT_PUBLIC_BASE_URL=https://auto-blog-steel.vercel.app
 ```
 
 확인할 것:
@@ -51,7 +51,14 @@ NEXT_PUBLIC_BASE_URL=https://autoblog-flax.vercel.app
 - 대표 이미지 업로드 및 썸네일 노출 방식
 - 발행된 글이 Vercel 사이트에 표시되는지
 
-Wisp 사용성이 맞지 않으면 CMS를 Sanity로 교체할 수 있지만, 처음부터 CMS를 여러 개 연결하지 않고 하나를 먼저 운영하는 것을 권장합니다.
+Wisp Content API는 공개 발행 글을 읽는 용도이고, Draft 생성은 Wisp REST API와 서버 전용 `WISP_API_KEY`를 사용합니다. REST API는 Wisp 요금제/API Key 정책을 확인해야 합니다.
+
+구현된 서버 API:
+
+- `GET /api/keywords?status=review`: Airtable에서 검토 대상 키워드 조회
+- `POST /api/wisp/drafts`: Airtable 레코드가 `review`일 때만 Wisp Draft 생성
+
+두 API 모두 `Authorization: Bearer $AUTOMATION_API_TOKEN` 또는 `x-automation-token`이 필요합니다.
 
 ### 2단계: 이미지 저장소 R2 연결
 
@@ -78,7 +85,7 @@ blog/
 
 ### 3단계: 키워드 관리표 구축
 
-초기에는 Airtable 또는 Google Sheets 중 하나만 선택합니다.
+초기 저장소는 Airtable로 선택하고 서버 전용 조회 클라이언트를 구현했습니다.
 
 권장 필드:
 
@@ -189,7 +196,7 @@ src/content/[category]/[order]-[slug]/
 
 ```env
 # 블로그
-NEXT_PUBLIC_BASE_URL=https://autoblog-flax.vercel.app
+NEXT_PUBLIC_BASE_URL=https://auto-blog-steel.vercel.app
 NEXT_PUBLIC_BLOG_ID=
 
 # CMS 선택에 따라 사용
@@ -209,6 +216,8 @@ R2_PUBLIC_URL=
 # 자동화 및 AI
 AIRTABLE_TOKEN=
 AIRTABLE_BASE_ID=
+AIRTABLE_TABLE_NAME=Keywords
+AUTOMATION_API_TOKEN=
 OPENAI_API_KEY=
 SEARCH_API_KEY=
 WORKER_INTERNAL_TOKEN=
@@ -234,6 +243,9 @@ WORKER_INTERNAL_TOKEN=
 ## 7. 검수 체크리스트
 
 - [ ] Wisp Blog ID를 Vercel에 등록
+- [ ] Wisp API Key를 Vercel에 등록(REST API가 활성화된 계정)
+- [ ] Airtable Base ID, Table 이름, Token을 Vercel에 등록
+- [ ] `AUTOMATION_API_TOKEN`을 Vercel에 등록
 - [ ] 실제 CMS 글 1개 작성 및 사이트 노출 확인
 - [ ] 작성자와 카테고리 필수값 규칙 확정
 - [ ] 대표 이미지와 썸네일 노출 확인

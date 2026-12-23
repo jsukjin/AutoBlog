@@ -1,4 +1,4 @@
-export const revalidate = 60; // 1 minute'
+export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
 import { wisp } from "@/lib/wisp";
