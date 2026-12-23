@@ -11,8 +11,8 @@
 - 배포 브랜치: `main`
 - 로컬 테스트 글과 SVG 썸네일 제거
 - `npm run build` 성공 및 Vercel Production 배포 확인
-- 운영 사이트는 Wisp CMS에 공개된 글만 표시하며 로컬 fallback을 사용하지 않음
-- Airtable 키워드 조회 API와 `review` 상태 검증 후 Wisp Draft 생성 API 골격 구현
+- 운영 사이트는 Sanity에 `approved` 상태로 Publish된 글만 표시함
+- Sanity Studio에서 초안을 검토하고 Publish하는 단일 CMS 흐름으로 통일함
 
 ## 2. 목표 아키텍처
 
@@ -23,7 +23,7 @@
   -> Cloudflare Queue
   -> 검색·자료 수집
   -> AI 초안 생성
-  -> 검토용 CMS(Wisp)
+  -> 검토용 CMS(Sanity Studio)
   -> 사용자가 승인/발행
   -> Next.js 블로그(Vercel)
   -> 이미지 저장(Cloudflare R2)
@@ -35,28 +35,29 @@
 
 ### 1단계: 콘텐츠 관리 방식 확정
 
-현재 템플릿은 Wisp CMS를 콘텐츠 공급원으로 사용합니다. 먼저 Wisp 프로젝트와 Blog ID를 확정하고 Vercel 환경 변수에 연결합니다.
+현재 콘텐츠 공급원은 Sanity입니다. Sanity Studio에서 글을 작성하고 초안을 검토한 뒤 Publish하면 Vercel 블로그가 공개 문서를 읽습니다.
 
 필요한 값:
 
 ```env
-NEXT_PUBLIC_BLOG_ID=실제_Wisp_Blog_ID
-NEXT_PUBLIC_BASE_URL=https://auto-blog-steel.vercel.app
+SANITY_PROJECT_ID=6q43sdo9
+SANITY_DATASET=production
+SANITY_API_VERSION=2025-02-19
 ```
 
 확인할 것:
 
-- Wisp에서 글 작성, 임시 저장, 발행이 가능한지
+- Sanity Studio에서 글 작성, 임시 저장, 발행이 가능한지
 - 작성자와 카테고리 입력 규칙
 - 대표 이미지 업로드 및 썸네일 노출 방식
 - 발행된 글이 Vercel 사이트에 표시되는지
 
-Wisp Content API는 공개 발행 글을 읽는 용도이고, Draft 생성은 Wisp REST API와 서버 전용 `WISP_API_KEY`를 사용합니다. REST API는 Wisp 요금제/API Key 정책을 확인해야 합니다.
+Sanity 초안은 Studio와 Sanity API로 관리하고, 공개 사이트는 `reviewStatus == "approved"`인 비-Draft 문서만 읽습니다.
 
 구현된 서버 API:
 
 - `GET /api/keywords?status=review`: Airtable에서 검토 대상 키워드 조회
-- `POST /api/wisp/drafts`: Airtable 레코드가 `review`일 때만 Wisp Draft 생성
+- `scripts/create_sanity_draft.py`: Python에서 Sanity Draft 생성
 
 두 API 모두 `Authorization: Bearer $AUTOMATION_API_TOKEN` 또는 `x-automation-token`이 필요합니다.
 
@@ -201,9 +202,9 @@ NEXT_PUBLIC_BLOG_ID=
 
 # CMS 선택에 따라 사용
 WISP_API_KEY=
-SANITY_PROJECT_ID=
+SANITY_PROJECT_ID=6q43sdo9
 SANITY_DATASET=production
-SANITY_API_VERSION=2025-01-01
+SANITY_API_VERSION=2025-02-19
 SANITY_API_TOKEN=
 
 # Cloudflare R2
@@ -264,7 +265,7 @@ WORKER_INTERNAL_TOKEN=
 
 다음 작업은 아래 순서로 진행합니다.
 
-1. Wisp CMS 실제 연결 및 CMS 글 1개 발행
+1. Sanity CMS 실제 연결 및 CMS 글 1개 발행
 2. 이미지 업로드 요구사항 확정
 3. Cloudflare R2 연결
 4. 키워드 관리용 Airtable 또는 Google Sheets 선택
@@ -274,4 +275,4 @@ WORKER_INTERNAL_TOKEN=
 8. 검수 화면과 발행 승인 흐름 보완
 9. 모니터링, 비용 제한, 오류 재처리 추가
 
-현재 바로 시작할 작업은 **Wisp CMS 실제 Blog ID 연결 후 CMS에서 작성한 글 1개를 운영 사이트에 표시하는 것**입니다.
+현재 운영 흐름은 **Sanity Studio에서 작성 → 초안 검토/프리뷰 → Publish → Vercel 공개 확인**입니다.
