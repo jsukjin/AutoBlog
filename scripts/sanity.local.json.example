@@ -1,0 +1,7 @@
+{
+  "projectId": "6q43sdo9",
+  "dataset": "production",
+  "apiVersion": "2025-02-19",
+  "token": "PASTE_YOUR_SANITY_TOKEN_HERE",
+  "r2TestImageUrl": "https://YOUR_R2_PUBLIC_HOST/test.jpg"
+}

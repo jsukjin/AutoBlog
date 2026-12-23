@@ -10,17 +10,39 @@ browser, Git, or a public Vercel variable.
 from __future__ import annotations
 
 import os
+import json
 import re
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
 import requests
 
 
-def required(name: str) -> str:
+def load_local_config() -> dict:
+    configured_path = os.getenv("SANITY_CONFIG_FILE", "").strip()
+    path = Path(configured_path) if configured_path else Path(__file__).with_name("sanity.local.json")
+    if not path.is_absolute():
+        path = Path.cwd() / path
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise SystemExit(f"Invalid JSON config: {path} ({error})") from error
+
+
+def setting(name: str, config: dict, config_name: str | None = None, default: str = "") -> str:
     value = os.getenv(name, "").strip()
+    if value:
+        return value
+    return str(config.get(config_name or name, default)).strip()
+
+
+def required(name: str, config: dict, config_name: str | None = None) -> str:
+    value = setting(name, config, config_name)
     if not value:
-        raise SystemExit(f"Missing environment variable: {name}")
+        raise SystemExit(f"Missing setting: {name} (set an environment variable or scripts/sanity.local.json)")
     return value
 
 
@@ -31,10 +53,11 @@ def slugify(value: str) -> str:
 
 
 def create_draft(title: str, image_url: str) -> dict:
-    project_id = required("SANITY_PROJECT_ID")
-    dataset = os.getenv("SANITY_DATASET", "production")
-    api_version = os.getenv("SANITY_API_VERSION", "2025-02-19").lstrip("v")
-    token = required("SANITY_API_TOKEN")
+    config = load_local_config()
+    project_id = required("SANITY_PROJECT_ID", config, "projectId")
+    dataset = setting("SANITY_DATASET", config, "dataset", "production")
+    api_version = setting("SANITY_API_VERSION", config, "apiVersion", "2025-02-19").lstrip("v")
+    token = required("SANITY_API_TOKEN", config, "token")
 
     slug = slugify(title)
     document_id = f"python-{slug}-{int(datetime.now(timezone.utc).timestamp())}"
@@ -67,8 +90,9 @@ def create_draft(title: str, image_url: str) -> dict:
 
 
 if __name__ == "__main__":
+    config = load_local_config()
     title = sys.argv[1] if len(sys.argv) > 1 else "Python R2 이미지 Draft 테스트"
-    image_url = sys.argv[2] if len(sys.argv) > 2 else os.getenv("R2_TEST_IMAGE_URL", "")
+    image_url = sys.argv[2] if len(sys.argv) > 2 else setting("R2_TEST_IMAGE_URL", config, "r2TestImageUrl")
     if not image_url:
         raise SystemExit("Pass an R2 image URL as the second argument or set R2_TEST_IMAGE_URL.")
     print(create_draft(title, image_url))

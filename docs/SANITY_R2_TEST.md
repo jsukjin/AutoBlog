@@ -17,12 +17,12 @@
 4. Copy `studio/.env.example` to `studio/.env` and fill in the project ID/dataset.
 5. Install Studio dependencies: `cd studio; npm install`.
 6. Run the Studio: `npm run dev` and sign in.
-7. Set `SANITY_PROJECT_ID`, `SANITY_DATASET`, `SANITY_API_TOKEN`, and `R2_TEST_IMAGE_URL` in the Python environment.
+7. For a local-only test, copy `scripts/sanity.local.json.example` to `scripts/sanity.local.json` and fill in the token and R2 URL. This file is ignored by Git. Environment variables still override the JSON values.
 8. Install the script dependency: `py -m pip install -r scripts/requirements.txt`.
 9. Run:
 
    ```powershell
-   python scripts/create_sanity_draft.py "R2 이미지 Draft 테스트" "https://public-r2.example/test.webp"
+   python scripts/create_sanity_draft.py "R2 이미지 Draft 테스트"
    ```
 
 10. Open Sanity Studio. The document should be a Draft with `Needs review` status.

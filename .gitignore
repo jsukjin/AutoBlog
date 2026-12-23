@@ -5,6 +5,7 @@
 /studio/node_modules/
 /studio/dist/
 /studio/.sanity/
+/scripts/sanity.local.json
 /.pnp
 .pnp.js
 .yarn/install-state.gz
