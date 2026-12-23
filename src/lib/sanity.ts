@@ -19,13 +19,13 @@ export type SanityPost = {
 
 const projectId = process.env.SANITY_PROJECT_ID;
 const dataset = process.env.SANITY_DATASET || "production";
-const apiVersion = process.env.SANITY_API_VERSION || "2025-02-19";
+const apiVersion = (process.env.SANITY_API_VERSION || "2025-02-19").replace(/^v/, "");
 
 export const sanityConfigured = Boolean(projectId);
 
 function queryUrl(query: string, params: Record<string, unknown>) {
   if (!projectId) throw new Error("SANITY_PROJECT_ID is not configured");
-  const url = new URL(`https://${projectId}.api.sanity.io/${apiVersion}/data/query/${dataset}`);
+  const url = new URL(`https://${projectId}.api.sanity.io/v${apiVersion}/data/query/${dataset}`);
   url.searchParams.set("query", query);
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(`$${key}`, JSON.stringify(value));
