@@ -33,7 +33,7 @@ def slugify(value: str) -> str:
 def create_draft(title: str, image_url: str) -> dict:
     project_id = required("SANITY_PROJECT_ID")
     dataset = os.getenv("SANITY_DATASET", "production")
-    api_version = os.getenv("SANITY_API_VERSION", "2025-02-19")
+    api_version = os.getenv("SANITY_API_VERSION", "2025-02-19").lstrip("v")
     token = required("SANITY_API_TOKEN")
 
     slug = slugify(title)
@@ -52,7 +52,7 @@ def create_draft(title: str, image_url: str) -> dict:
         "generationId": document_id,
         "sourceUrls": [],
     }
-    endpoint = f"https://{project_id}.api.sanity.io/{api_version}/data/mutate/{dataset}"
+    endpoint = f"https://{project_id}.api.sanity.io/v{api_version}/data/mutate/{dataset}"
     response = requests.post(
         endpoint,
         headers={
