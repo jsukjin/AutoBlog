@@ -4,12 +4,14 @@
 
 - `studio/`: Sanity Studio and the `post` schema.
 - `scripts/create_sanity_draft.py`: creates a `drafts.*` document through the Sanity HTTP Mutation API.
+- `src/lib/sanity.ts`: server-side Sanity client. The public site reads only `reviewStatus == "approved"` documents.
+- `/api/sanity/status`: safe connection health check; it never returns the API token.
 - `coverImageUrl`: stores a public Cloudflare R2 URL without copying the image into Sanity.
 - `reviewStatus`: starts as `needs_review`.
 
 ## Test steps
 
-1. Create a Sanity project and dataset.
+1. Create a Sanity project and `production` dataset in Sanity Manage. The project ID is required before the connection can be live.
 2. Create a Sanity API token with write access to the dataset.
 3. Upload one test image to R2 and copy its public URL.
 4. Copy `studio/.env.example` to `studio/.env` and fill in the project ID/dataset.
