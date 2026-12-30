@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbo",
+    "sync:content": "node scripts/sync-content-repo.mjs",
+    "prebuild": "npm run sync:content",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"
