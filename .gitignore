@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.content-repo/
 /out/
 
 # production
